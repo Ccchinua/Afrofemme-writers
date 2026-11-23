@@ -51,6 +51,9 @@ export default async function DiscoverPage() {
   const stories = (storyResult.data ?? []) as Story[];
   const storyIds = stories.map((story) => story.id);
   const followed = new Set((followResult.data ?? []).map((row: { followed_id: string }) => row.followed_id));
+  // Fail closed: if the symmetric block lookup fails, do not personalize or expose
+  // candidates until block eligibility can be verified.
+  const blockCheckFailed = Boolean(user && blockResult.error);
   const blocked = new Set((blockResult.data ?? []).map((row: { member_id: string }) => row.member_id));
   const savedIds = new Set((bookmarkResult.data ?? []).map((row: { story_id: string }) => row.story_id));
   const likedIds = new Set((likeResult.data ?? []).map((row: { story_id: string }) => row.story_id));
@@ -77,7 +80,7 @@ export default async function DiscoverPage() {
   for (const row of allComments.data ?? []) commentCounts.set(row.story_id, (commentCounts.get(row.story_id) ?? 0) + 1);
   const maxEngagement = Math.max(1, ...stories.map((story) => Math.log1p((likeCounts.get(story.id) ?? 0) + (commentCounts.get(story.id) ?? 0))));
 
-  const eligible = stories.filter((story) => !blocked.has(story.author_id));
+  const eligible = blockCheckFailed ? [] : stories.filter((story) => !blocked.has(story.author_id));
   const ranked = eligible.map((story) => {
     const categoryAffinity = story.category ? (categoryCounts.get(story.category) ?? 0) / maxCategoryCount : 0;
     const relationship = followed.has(story.author_id) ? 1 : 0;
@@ -128,7 +131,7 @@ export default async function DiscoverPage() {
       </section>
       <section className="feature-list">
         <div className="feature-list-head"><div><span className="eyebrow accent">A CURATED STARTING POINT</span><h2>Stories picked for discovery</h2></div><span>{selected.length} stories</span></div>
-        {!selected.length ? <p className="feature-empty">There are no published stories to recommend yet. <Link href="/stories">Visit the reading lounge</Link> or check back soon.</p> : selected.map(({ story, reason }) => {
+        {!selected.length ? <p className="feature-empty">{blockCheckFailed ? "Personalized discovery is temporarily paused because block relationships could not be verified. " : "There are no published stories to recommend yet. "}<Link href="/stories">Browse the reading lounge</Link>{blockCheckFailed ? " instead." : " or check back soon."}</p> : selected.map(({ story, reason }) => {
           const author = profileMap.get(story.author_id);
           return <article className="feature-card feed-card" key={story.id}>
             <div className="feed-author-row">
