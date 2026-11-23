@@ -53,7 +53,7 @@ export default async function DiscoverPage() {
   const followed = new Set((followResult.data ?? []).map((row: { followed_id: string }) => row.followed_id));
   // Fail closed: if the symmetric block lookup fails, do not personalize or expose
   // candidates until block eligibility can be verified.
-  const blockCheckFailed = Boolean(user && blockResult.error);
+  const blockCheckFailed = Boolean(user && "error" in blockResult && blockResult.error);
   const blocked = new Set((blockResult.data ?? []).map((row: { member_id: string }) => row.member_id));
   const savedIds = new Set((bookmarkResult.data ?? []).map((row: { story_id: string }) => row.story_id));
   const likedIds = new Set((likeResult.data ?? []).map((row: { story_id: string }) => row.story_id));
