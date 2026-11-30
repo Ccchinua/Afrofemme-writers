@@ -4,6 +4,7 @@ import {ArrowLeft} from "lucide-react";
 import {createClient} from "@/lib/supabase/server";
 import ProfileForm from "./profile-form";
 export const dynamic="force-dynamic";
+export const metadata={title:"Your profile",robots:{index:false,follow:false}};
 export default async function ProfilePage(){
  const supabase=await createClient();const {data:{user}}=await supabase.auth.getUser();if(!user)redirect("/login");
  const {data:profile}=await supabase.from("profiles").select("display_name,username,bio,county,preferred_language,website_url,avatar_url,profile_frame").eq("id",user.id).maybeSingle();

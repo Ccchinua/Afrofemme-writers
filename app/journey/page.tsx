@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
-export const metadata={title:"My Writing Journey"};
+export const metadata={title:"My Writing Journey",robots:{index:false,follow:false}};
 export default async function JourneyPage(){
  const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)redirect("/login?next=/journey");
  const [stories,prompts,challenges,posts,following,followers,awards]=await Promise.all([

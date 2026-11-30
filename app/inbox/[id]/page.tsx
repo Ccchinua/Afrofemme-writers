@@ -3,6 +3,7 @@ import {notFound,redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
 import InboxThread from "../inbox-thread";
 export const dynamic="force-dynamic";
+export const metadata={title:"Private conversation",robots:{index:false,follow:false}};
 export default async function ConversationPage({params}:{params:Promise<{id:string}>}){
  const {id}=await params;const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)redirect("/login?next=/inbox/"+id);
  const {data:conversation}=await db.from("conversations").select("id,participant_one,participant_two,created_by,created_at").eq("id",id).maybeSingle();if(!conversation)notFound();

@@ -3,7 +3,7 @@ import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
 import CircleComposer from "@/app/community/circle-composer";
 import CirclePostInteractions from "@/app/community/circle-post-interactions";
-export const metadata={title:"Community Feed"};
+export const metadata={title:"Community Feed",robots:{index:false,follow:false}};
 type FeedItem={id:string;kind:string;title:string;body:string;date:string;author_id:string|null;href:string;media_url?:string|null;media_type?:string|null;hashtags?:string[]};
 export default async function FeedPage({searchParams}:{searchParams:Promise<{tag?:string;view?:string}>}){
  const params=await searchParams;const tag=(params.tag||"").replace(/^#/,"").toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,32);const view=params.view==="following"?"following":"all";

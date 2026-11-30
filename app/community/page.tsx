@@ -3,7 +3,7 @@ import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
 import CircleComposer from "./circle-composer";
 import CirclePostInteractions from "./circle-post-interactions";
-export const metadata={title:"Sisters’ Circle"};
+export const metadata={title:"Sisters’ Circle",robots:{index:false,follow:false}};
 export default async function CommunityPage(){
  const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)redirect("/login?next=/community");
  const {data:blockedRows}=await db.rpc("get_blocked_member_ids");

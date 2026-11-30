@@ -5,7 +5,7 @@ import ModerationQueue from "./moderation-queue";
 import MeetupProposalReview from "./meetup-proposal-review";
 import MeetupAttendance from "./meetup-attendance";
 import ChallengeManager from "./challenge-manager";
-export const metadata={title:"Editorial Admin"};
+export const metadata={title:"Editorial Admin",robots:{index:false,follow:false}};
 export default async function AdminPage(){
  const db=await createClient();
  const {data:{user}}=await db.auth.getUser();

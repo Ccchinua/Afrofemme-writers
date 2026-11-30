@@ -2,7 +2,7 @@ import Link from "next/link";
 import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
 export const dynamic="force-dynamic";
-export const metadata={title:"Afrofemme Inbox"};
+export const metadata={title:"Afrofemme Inbox",robots:{index:false,follow:false}};
 export default async function InboxPage(){
  const db=await createClient();const {data:{user}}=await db.auth.getUser();if(!user)redirect("/login?next=/inbox");
  const {data:conversations,error}=await db.from("conversations").select("id,participant_one,participant_two,created_by,created_at").or("participant_one.eq."+user.id+",participant_two.eq."+user.id).order("created_at",{ascending:false}).limit(100);

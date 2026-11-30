@@ -4,7 +4,7 @@ import {ArrowUpRight,BookOpen,Bookmark,CalendarDays,Feather,Heart,PenLine,Sparkl
 import {createClient} from "@/lib/supabase/server";
 
 export const dynamic="force-dynamic";
-export const metadata={title:"Your Afrofemme home"};
+export const metadata={title:"Your Afrofemme home",robots:{index:false,follow:false}};
 
 type Story={id:string;title:string;slug:string;excerpt:string|null;category:string|null;published_at:string|null;author_id:string;county:string|null;language:string|null;cover_image_url:string|null};
 type Writer={id:string;display_name:string|null;county:string|null;avatar_url:string|null;username:string|null};
