@@ -13,7 +13,7 @@ export default async function MemberHome(){
  const db=await createClient();
  const {data:{user}}=await db.auth.getUser();
  if(!user)redirect("/login?next=/member");
- const [profileResult,ownStoriesResult,storyCountResult,bookmarkCountResult,followingResult,followerCountResult,unreadResult,challengeResult,eventResult]=await Promise.all([
+ const [profileResult,ownStoriesResult,storyCountResult,bookmarkCountResult,followingResult,followerCountResult,unreadResult,challengeResult,eventResult,blockResult]=await Promise.all([
   db.from("profiles").select("display_name,username,bio,county,preferred_language,avatar_url").eq("id",user.id).maybeSingle(),
   db.from("stories").select("id,title,slug,status,updated_at,category").eq("author_id",user.id).order("updated_at",{ascending:false}).limit(4),
   db.from("stories").select("id",{count:"exact",head:true}).eq("author_id",user.id),
@@ -22,20 +22,24 @@ export default async function MemberHome(){
   db.from("follows").select("follower_id",{count:"exact",head:true}).eq("followed_id",user.id),
   db.from("member_notifications").select("id",{count:"exact",head:true}).eq("user_id",user.id).is("read_at",null),
   db.from("community_challenges").select("id,title,description,prompt,ends_at").eq("status","open").order("ends_at",{ascending:true}).limit(1).maybeSingle(),
-  db.from("literary_events").select("id,title,county,venue,starts_at").eq("is_published",true).gte("starts_at",new Date().toISOString()).order("starts_at",{ascending:true}).limit(1).maybeSingle()
+  db.from("literary_events").select("id,title,county,venue,starts_at").eq("is_published",true).gte("starts_at",new Date().toISOString()).order("starts_at",{ascending:true}).limit(1).maybeSingle(),
+  db.rpc("get_blocked_member_ids")
  ]);
+ const blockCheckFailed=Boolean(blockResult.error);
+ const blockedIds=new Set((blockResult.data??[]).map((row:{member_id:string})=>row.member_id));
  const profile=profileResult.data;
  const name=profile?.display_name||user.user_metadata?.display_name||"Writer";
  const followedIds=(followingResult.data??[]).map(x=>x.followed_id).filter(Boolean);
- const recQueries=[
-  db.from("stories").select("id,title,slug,excerpt,category,published_at,author_id,county,language,cover_image_url").eq("status","published").neq("author_id",user.id).order("published_at",{ascending:false}).limit(8)
+ const visibleFollowedIds=blockCheckFailed?[]:followedIds.filter(id=>!blockedIds.has(id));
+ const recQueries=blockCheckFailed?[]:[
+  db.from("stories").select("id,title,slug,excerpt,category,published_at,author_id,county,language,cover_image_url").eq("status","published").neq("author_id",user.id).order("published_at",{ascending:false}).limit(8),
+  ...(profile?.county?[db.from("stories").select("id,title,slug,excerpt,category,published_at,author_id,county,language,cover_image_url").eq("status","published").eq("county",profile.county).neq("author_id",user.id).order("published_at",{ascending:false}).limit(8)]:[]),
+  ...(visibleFollowedIds.length?[db.from("stories").select("id,title,slug,excerpt,category,published_at,author_id,county,language,cover_image_url").eq("status","published").in("author_id",visibleFollowedIds).order("published_at",{ascending:false}).limit(8)]:[])
  ];
- if(profile?.county)recQueries.push(db.from("stories").select("id,title,slug,excerpt,category,published_at,author_id,county,language,cover_image_url").eq("status","published").eq("county",profile.county).neq("author_id",user.id).order("published_at",{ascending:false}).limit(8));
- if(followedIds.length)recQueries.push(db.from("stories").select("id,title,slug,excerpt,category,published_at,author_id,county,language,cover_image_url").eq("status","published").in("author_id",followedIds).order("published_at",{ascending:false}).limit(8));
  const recResults=await Promise.all(recQueries);
  const recMap=new Map<string,Story>();
  for(const result of recResults)for(const story of (result.data??[]) as Story[])recMap.set(story.id,story);
- const recommendations=[...recMap.values()].sort((a,b)=>new Date(b.published_at||0).getTime()-new Date(a.published_at||0).getTime()).slice(0,6);
+ const recommendations=[...recMap.values()].filter(story=>!blockedIds.has(story.author_id)).sort((a,b)=>new Date(b.published_at||0).getTime()-new Date(a.published_at||0).getTime()).slice(0,6);
  const writerIds=[...new Set(recommendations.map(s=>s.author_id))];
  const {data:authors}=writerIds.length?await db.from("profiles").select("id,display_name,county,avatar_url,username").in("id",writerIds):{data:[] as Writer[]};
  const authorMap=new Map((authors??[]).map(a=>[a.id,a]));
@@ -69,7 +73,7 @@ export default async function MemberHome(){
    <div className="member-panel member-next-panel"><span className="eyebrow">YOUR NEXT INVITATION</span>{challengeResult.data?<><h2>{challengeResult.data.title}</h2><p>{challengeResult.data.description||challengeResult.data.prompt}</p><Link href="/challenges">Explore this week’s challenge ↗</Link></>:<><h2>Make room for a new idea.</h2><p>Visit Daily Ink for a prompt, or explore the community to see what other writers are making.</p><Link href="/prompts">Find a writing prompt ↗</Link></>}{eventResult.data&&<div className="member-event-note"><CalendarDays size={16}/><span><strong>{eventResult.data.title}</strong><small>{new Date(eventResult.data.starts_at).toLocaleDateString("en-KE",{day:"numeric",month:"short"})} · {eventResult.data.county||eventResult.data.venue||"Afrofemme gathering"}</small><Link href="/gatherings">Meet the community ↗</Link></span></div>}</div>
   </section>
   <section className="member-recommendations"><div className="member-section-heading"><div><span className="eyebrow accent">A LITTLE READING FOR YOU</span><h2>Voices worth discovering.</h2></div><Link href="/stories">Explore the reading lounge ↗</Link></div>
-   {!recommendations.length?<p className="member-empty-inline">The reading shelf is growing. Be among the first to <Link href="/dashboard">publish a story</Link>.</p>:<div className="member-recommend-grid">{recommendations.map((story,index)=>{const writer=authorMap.get(story.author_id);return <article className="member-recommend-card" key={story.id}><div className={"member-recommend-art member-art-"+(index%3)} style={story.cover_image_url?{backgroundImage:"url("+JSON.stringify(story.cover_image_url)+")"}:undefined}><span>{story.category||"Story"}</span></div><div className="member-recommend-copy"><small>{writer?.display_name||"Afrofemme writer"}{writer?.county?" · "+writer.county:""}</small><h3><Link href={"/stories/"+encodeURIComponent(story.slug)}>{story.title}</Link></h3><p>{story.excerpt||"A new voice from the Afrofemme community."}</p><Link href={"/stories/"+encodeURIComponent(story.slug)}>Read story ↗</Link></div></article>})}</div>}
+   {blockCheckFailed?<p className="member-empty-inline" role="status">Story suggestions are temporarily paused because block relationships could not be verified. Please try again shortly.</p>:!recommendations.length?<p className="member-empty-inline">The reading shelf is growing. Be among the first to <Link href="/dashboard">publish a story</Link>.</p>:<div className="member-recommend-grid">{recommendations.map((story,index)=>{const writer=authorMap.get(story.author_id);return <article className="member-recommend-card" key={story.id}><div className={"member-recommend-art member-art-"+(index%3)} style={story.cover_image_url?{backgroundImage:"url("+JSON.stringify(story.cover_image_url)+")"}:undefined}><span>{story.category||"Story"}</span></div><div className="member-recommend-copy"><small>{writer?.display_name||"Afrofemme writer"}{writer?.county?" · "+writer.county:""}</small><h3><Link href={"/stories/"+encodeURIComponent(story.slug)}>{story.title}</Link></h3><p>{story.excerpt||"A new voice from the Afrofemme community."}</p><Link href={"/stories/"+encodeURIComponent(story.slug)}>Read story ↗</Link></div></article>})}</div>}
   </section>
   <footer className="member-footer"><Link href="/stories">Reading lounge</Link><Link href="/writers">Writer directory</Link><Link href="/gatherings">Gatherings</Link><Link href="/privacy">Privacy</Link><Link href="/">Afrofemme Writers.</Link></footer>
  </main>;
